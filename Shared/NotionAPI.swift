@@ -16,7 +16,9 @@ actor NotionAPI {
         let apiKey: String
         let databaseID: String
         let titleProperty: String
-        let checkboxProperty: String
+        let completionPropertyName: String
+        let completionPropertyType: CompletionPropertyType
+        let doneStatusValue: String
         let dueDateProperty: String?
         let priorityProperty: String?
 
@@ -26,13 +28,17 @@ actor NotionAPI {
                 let key = defaults.string(forKey: StorageKey.notionAPIKey), !key.isEmpty,
                 let dbID = defaults.string(forKey: StorageKey.databaseID), !dbID.isEmpty
             else { return nil }
+            let typeRaw = defaults.string(forKey: StorageKey.completionPropertyType) ?? CompletionPropertyType.status.rawValue
+            let propType = CompletionPropertyType(rawValue: typeRaw) ?? .status
             return Config(
                 apiKey: key,
                 databaseID: dbID,
-                titleProperty: defaults.string(forKey: StorageKey.titleProperty) ?? "Name",
-                checkboxProperty: defaults.string(forKey: StorageKey.checkboxProperty) ?? "Done",
-                dueDateProperty: defaults.string(forKey: StorageKey.dueDateProperty),
-                priorityProperty: defaults.string(forKey: StorageKey.priorityProperty)
+                titleProperty: defaults.string(forKey: StorageKey.titleProperty) ?? "Task name",
+                completionPropertyName: defaults.string(forKey: StorageKey.completionPropertyName) ?? "Status",
+                completionPropertyType: propType,
+                doneStatusValue: defaults.string(forKey: StorageKey.doneStatusValue) ?? "Done",
+                dueDateProperty: defaults.string(forKey: StorageKey.dueDateProperty).flatMap { $0.isEmpty ? nil : $0 },
+                priorityProperty: defaults.string(forKey: StorageKey.priorityProperty).flatMap { $0.isEmpty ? nil : $0 }
             )
         }
     }
@@ -46,11 +52,15 @@ actor NotionAPI {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
         // Filter for incomplete items, sort by creation time
+        let completionFilter: [String: Any]
+        switch config.completionPropertyType {
+        case .checkbox:
+            completionFilter = ["property": config.completionPropertyName, "checkbox": ["equals": false]]
+        case .status:
+            completionFilter = ["property": config.completionPropertyName, "status": ["does_not_equal": config.doneStatusValue]]
+        }
         let body: [String: Any] = [
-            "filter": [
-                "property": config.checkboxProperty,
-                "checkbox": ["equals": false]
-            ],
+            "filter": completionFilter,
             "sorts": [
                 ["timestamp": "created_time", "direction": "ascending"]
             ],
@@ -101,9 +111,17 @@ actor NotionAPI {
             let titleArr = titleProp?["title"] as? [[String: Any]]
             let title = titleArr?.first?["plain_text"] as? String ?? "Untitled"
 
-            // Checkbox
-            let checkProp = props[config.checkboxProperty] as? [String: Any]
-            let isDone = checkProp?["checkbox"] as? Bool ?? false
+            // Completion status
+            let isDone: Bool
+            switch config.completionPropertyType {
+            case .checkbox:
+                let checkProp = props[config.completionPropertyName] as? [String: Any]
+                isDone = checkProp?["checkbox"] as? Bool ?? false
+            case .status:
+                let statusProp = props[config.completionPropertyName] as? [String: Any]
+                let statusObj = statusProp?["status"] as? [String: Any]
+                isDone = (statusObj?["name"] as? String) == config.doneStatusValue
+            }
 
             // Due date
             var dueDate: Date? = nil

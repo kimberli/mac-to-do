@@ -35,7 +35,21 @@ enum StorageKey {
     static let notionAPIKey = "notionAPIKey"
     static let databaseID = "notionDatabaseID"
     static let titleProperty = "notionTitleProperty"
-    static let checkboxProperty = "notionCheckboxProperty"
+    static let completionPropertyName = "notionCompletionPropertyName"
+    static let completionPropertyType = "notionCompletionPropertyType"
+    static let doneStatusValue = "notionDoneStatusValue"
     static let dueDateProperty = "notionDueDateProperty"
     static let priorityProperty = "notionPriorityProperty"
+}
+
+enum CompletionPropertyType: String, CaseIterable {
+    case checkbox = "checkbox"
+    case status = "status"
+
+    var displayName: String {
+        switch self {
+        case .checkbox: return "Checkbox"
+        case .status: return "Status"
+        }
+    }
 }

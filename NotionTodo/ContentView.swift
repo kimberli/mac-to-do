@@ -4,10 +4,16 @@ import WidgetKit
 struct ContentView: View {
     @AppStorage(StorageKey.notionAPIKey, store: .shared) private var apiKey = ""
     @AppStorage(StorageKey.databaseID, store: .shared) private var databaseID = ""
-    @AppStorage(StorageKey.titleProperty, store: .shared) private var titleProperty = "Name"
-    @AppStorage(StorageKey.checkboxProperty, store: .shared) private var checkboxProperty = "Done"
-    @AppStorage(StorageKey.dueDateProperty, store: .shared) private var dueDateProperty = ""
-    @AppStorage(StorageKey.priorityProperty, store: .shared) private var priorityProperty = ""
+    @AppStorage(StorageKey.titleProperty, store: .shared) private var titleProperty = "Task name"
+    @AppStorage(StorageKey.completionPropertyName, store: .shared) private var completionPropertyName = "Status"
+    @AppStorage(StorageKey.completionPropertyType, store: .shared) private var completionPropertyTypeRaw = CompletionPropertyType.status.rawValue
+    @AppStorage(StorageKey.doneStatusValue, store: .shared) private var doneStatusValue = "Done"
+    @AppStorage(StorageKey.dueDateProperty, store: .shared) private var dueDateProperty = "Due date"
+    @AppStorage(StorageKey.priorityProperty, store: .shared) private var priorityProperty = "Priority"
+
+    private var completionPropertyType: CompletionPropertyType {
+        CompletionPropertyType(rawValue: completionPropertyTypeRaw) ?? .status
+    }
 
     @State private var syncStatus: SyncStatus = .idle
     @State private var previewItems: [TodoItem] = []
@@ -89,11 +95,27 @@ struct ContentView: View {
 
                 HStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 12) {
-                        LabeledField("Title property", placeholder: "Name", text: $titleProperty)
-                        LabeledField("Checkbox property", placeholder: "Done", text: $checkboxProperty)
+                        LabeledField("Title property", placeholder: "Task name", text: $titleProperty)
+                        LabeledField("Completion property", placeholder: "Status", text: $completionPropertyName)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Completion type")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Picker("", selection: $completionPropertyTypeRaw) {
+                                ForEach(CompletionPropertyType.allCases, id: \.rawValue) { type in
+                                    Text(type.displayName).tag(type.rawValue)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                        }
+                        if completionPropertyType == .status {
+                            LabeledField("Done status value", placeholder: "Done", text: $doneStatusValue)
+                                .help("The status name that marks a task as complete.")
+                        }
                     }
                     VStack(alignment: .leading, spacing: 12) {
-                        LabeledField("Due date (optional)", placeholder: "Due", text: $dueDateProperty)
+                        LabeledField("Due date (optional)", placeholder: "Due date", text: $dueDateProperty)
                         LabeledField("Priority (optional)", placeholder: "Priority", text: $priorityProperty)
                     }
                 }
