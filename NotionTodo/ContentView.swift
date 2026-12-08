@@ -10,6 +10,8 @@ struct ContentView: View {
     @AppStorage(StorageKey.doneStatusValue, store: .shared) private var doneStatusValue = "Done"
     @AppStorage(StorageKey.dueDateProperty, store: .shared) private var dueDateProperty = "Due date"
     @AppStorage(StorageKey.priorityProperty, store: .shared) private var priorityProperty = "Priority"
+    @AppStorage(StorageKey.assigneePropertyName, store: .shared) private var assigneePropertyName = "Assignee"
+    @AppStorage(StorageKey.myName, store: .shared) private var myName = ""
 
     private var completionPropertyType: CompletionPropertyType {
         CompletionPropertyType(rawValue: completionPropertyTypeRaw) ?? .status
@@ -117,6 +119,9 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         LabeledField("Due date (optional)", placeholder: "Due date", text: $dueDateProperty)
                         LabeledField("Priority (optional)", placeholder: "Priority", text: $priorityProperty)
+                        LabeledField("Assignee (optional)", placeholder: "Assignee", text: $assigneePropertyName)
+                        LabeledField("My name in Notion", placeholder: "e.g. Kim", text: $myName)
+                            .help("Leave blank to show all tasks. Enter your name exactly as it appears in Notion to show only tasks assigned to you.")
                     }
                 }
             }

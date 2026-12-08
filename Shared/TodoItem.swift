@@ -6,6 +6,7 @@ struct TodoItem: Codable, Identifiable, Equatable {
     let isDone: Bool
     let dueDate: Date?
     let priority: Priority?
+    let assigneeNames: [String]
 
     enum Priority: String, Codable {
         case low = "Low"
@@ -40,6 +41,8 @@ enum StorageKey {
     static let doneStatusValue = "notionDoneStatusValue"
     static let dueDateProperty = "notionDueDateProperty"
     static let priorityProperty = "notionPriorityProperty"
+    static let assigneePropertyName = "notionAssigneePropertyName"
+    static let myName = "notionMyName"
 }
 
 enum CompletionPropertyType: String, CaseIterable {

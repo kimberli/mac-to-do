@@ -21,6 +21,8 @@ actor NotionAPI {
         let doneStatusValue: String
         let dueDateProperty: String?
         let priorityProperty: String?
+        let assigneePropertyName: String?
+        let myName: String?
 
         static func fromUserDefaults() -> Config? {
             let defaults = UserDefaults.shared
@@ -38,7 +40,9 @@ actor NotionAPI {
                 completionPropertyType: propType,
                 doneStatusValue: defaults.string(forKey: StorageKey.doneStatusValue) ?? "Done",
                 dueDateProperty: defaults.string(forKey: StorageKey.dueDateProperty).flatMap { $0.isEmpty ? nil : $0 },
-                priorityProperty: defaults.string(forKey: StorageKey.priorityProperty).flatMap { $0.isEmpty ? nil : $0 }
+                priorityProperty: defaults.string(forKey: StorageKey.priorityProperty).flatMap { $0.isEmpty ? nil : $0 },
+                assigneePropertyName: defaults.string(forKey: StorageKey.assigneePropertyName).flatMap { $0.isEmpty ? nil : $0 },
+                myName: defaults.string(forKey: StorageKey.myName).flatMap { $0.isEmpty ? nil : $0 }
             )
         }
     }
@@ -51,7 +55,6 @@ actor NotionAPI {
         request.setValue(notionVersion, forHTTPHeaderField: "Notion-Version")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        // Filter for incomplete items, sort by creation time
         let completionFilter: [String: Any]
         switch config.completionPropertyType {
         case .checkbox:
@@ -59,12 +62,21 @@ actor NotionAPI {
         case .status:
             completionFilter = ["property": config.completionPropertyName, "status": ["does_not_equal": config.doneStatusValue]]
         }
+
+        // Build compound filter: completion + optional assignee
+        let filter: [String: Any]
+        if let assigneeProp = config.assigneePropertyName,
+           let myName = config.myName, !myName.isEmpty {
+            // Fetch everything and filter client-side by name (people filter needs user IDs)
+            filter = completionFilter
+        } else {
+            filter = completionFilter
+        }
+
         let body: [String: Any] = [
-            "filter": completionFilter,
-            "sorts": [
-                ["timestamp": "created_time", "direction": "ascending"]
-            ],
-            "page_size": 20
+            "filter": filter,
+            "sorts": [["timestamp": "created_time", "direction": "ascending"]],
+            "page_size": 100
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
@@ -75,7 +87,18 @@ actor NotionAPI {
             throw APIError.httpError(statusCode, body)
         }
 
-        return try parseResults(data: data, config: config)
+        var items = try parseResults(data: data, config: config)
+
+        // Client-side filter by assignee name
+        if let assigneeProp = config.assigneePropertyName,
+           let myName = config.myName, !myName.isEmpty {
+            let lower = myName.lowercased()
+            items = items.filter { item in
+                item.assigneeNames.contains { $0.lowercased().contains(lower) }
+            }
+        }
+
+        return items
     }
 
     func fetchDatabaseName(config: Config) async throws -> String {
@@ -132,6 +155,7 @@ actor NotionAPI {
                let dateObj = dateProp["date"] as? [String: Any],
                let startStr = dateObj["start"] as? String {
                 dueDate = iso.date(from: startStr)
+                    ?? parseShortDate(startStr) // fallback for date-only strings
             }
 
             // Priority
@@ -143,8 +167,24 @@ actor NotionAPI {
                 priority = TodoItem.Priority(rawValue: name)
             }
 
-            return TodoItem(id: id, title: title, isDone: isDone, dueDate: dueDate, priority: priority)
+            // Assignee
+            var assigneeNames: [String] = []
+            if let assigneePropName = config.assigneePropertyName,
+               let assigneeProp = props[assigneePropName] as? [String: Any],
+               let people = assigneeProp["people"] as? [[String: Any]] {
+                assigneeNames = people.compactMap { $0["name"] as? String }
+            }
+
+            return TodoItem(id: id, title: title, isDone: isDone, dueDate: dueDate,
+                            priority: priority, assigneeNames: assigneeNames)
         }
+    }
+
+    private func parseShortDate(_ string: String) -> Date? {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.timeZone = TimeZone.current
+        return f.date(from: string)
     }
 
     enum APIError: LocalizedError {
@@ -156,7 +196,6 @@ actor NotionAPI {
             case .httpError(401, _): return "Invalid Notion API key"
             case .httpError(404, _): return "Database not found — check your database ID"
             case .httpError(let code, let body):
-                // Pull Notion's message field out of the JSON body if present
                 if let data = body.data(using: .utf8),
                    let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                    let msg = json["message"] as? String {
@@ -169,23 +208,44 @@ actor NotionAPI {
     }
 }
 
+// MARK: - Cache (file-based, shared via App Group container)
+
 extension NotionAPI {
+    private static var widgetDataURL: URL? {
+        // Use the App Group container directory for cross-process sharing.
+        // Falls back to the app's own Application Support if the group container
+        // isn't available (e.g., App Group not registered yet).
+        if let container = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: AppGroup.id) {
+            return container.appendingPathComponent("widget-data.json")
+        }
+        // Fallback: app-local storage (widget won't see this, but main app still works)
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        return support.appendingPathComponent("NotionTodo/widget-data.json")
+    }
+
     func syncAndStore() async {
         guard let config = Config.fromUserDefaults() else { return }
         do {
             async let items = fetchTodos(config: config)
             async let name = fetchDatabaseName(config: config)
             let widgetData = WidgetData(items: try await items, lastUpdated: .now, databaseName: try await name)
-            if let encoded = try? JSONEncoder().encode(widgetData) {
-                UserDefaults.shared.set(encoded, forKey: StorageKey.widgetData)
-            }
+            NotionAPI.saveToFile(widgetData)
         } catch {
-            // Store error state without clearing existing data
+            // Keep existing cached data on failure
         }
     }
 
+    static func saveToFile(_ data: WidgetData) {
+        guard let url = widgetDataURL else { return }
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(data).write(to: url, options: .atomic)
+    }
+
     static func loadCached() -> WidgetData {
-        guard let data = UserDefaults.shared.data(forKey: StorageKey.widgetData),
+        guard let url = widgetDataURL,
+              let data = try? Data(contentsOf: url),
               let decoded = try? JSONDecoder().decode(WidgetData.self, from: data) else {
             return .empty
         }

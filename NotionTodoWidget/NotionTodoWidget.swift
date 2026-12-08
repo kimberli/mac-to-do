@@ -30,9 +30,9 @@ struct TodoEntry: TimelineEntry {
 extension WidgetData {
     static let placeholder = WidgetData(
         items: [
-            TodoItem(id: "1", title: "Review pull requests", isDone: false, dueDate: nil, priority: .high),
-            TodoItem(id: "2", title: "Update documentation", isDone: false, dueDate: nil, priority: .medium),
-            TodoItem(id: "3", title: "Write unit tests", isDone: false, dueDate: nil, priority: .low),
+            TodoItem(id: "1", title: "Review pull requests", isDone: false, dueDate: nil, priority: .high, assigneeNames: []),
+            TodoItem(id: "2", title: "Update documentation", isDone: false, dueDate: nil, priority: .medium, assigneeNames: []),
+            TodoItem(id: "3", title: "Write unit tests", isDone: false, dueDate: nil, priority: .low, assigneeNames: []),
         ],
         lastUpdated: .now,
         databaseName: "Tasks"
