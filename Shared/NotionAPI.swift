@@ -71,7 +71,8 @@ actor NotionAPI {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
-            throw APIError.httpError(statusCode)
+            let body = String(data: data, encoding: .utf8) ?? ""
+            throw APIError.httpError(statusCode, body)
         }
 
         return try parseResults(data: data, config: config)
@@ -85,7 +86,8 @@ actor NotionAPI {
 
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw APIError.httpError((response as? HTTPURLResponse)?.statusCode ?? -1)
+            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
+            throw APIError.httpError(statusCode, String(data: data, encoding: .utf8) ?? "")
         }
 
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -146,14 +148,21 @@ actor NotionAPI {
     }
 
     enum APIError: LocalizedError {
-        case httpError(Int)
+        case httpError(Int, String)
         case invalidResponse
 
         var errorDescription: String? {
             switch self {
-            case .httpError(401): return "Invalid Notion API key"
-            case .httpError(404): return "Database not found"
-            case .httpError(let code): return "Notion API error (\(code))"
+            case .httpError(401, _): return "Invalid Notion API key"
+            case .httpError(404, _): return "Database not found — check your database ID"
+            case .httpError(let code, let body):
+                // Pull Notion's message field out of the JSON body if present
+                if let data = body.data(using: .utf8),
+                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let msg = json["message"] as? String {
+                    return "Notion error (\(code)): \(msg)"
+                }
+                return "Notion API error (\(code))"
             case .invalidResponse: return "Invalid response from Notion"
             }
         }
