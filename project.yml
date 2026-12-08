@@ -1,0 +1,41 @@
+name: NotionTodo
+options:
+  bundleIdPrefix: com.kimberli
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "15"
+  createIntermediateGroups: true
+
+targets:
+  NotionTodo:
+    type: application
+    platform: macOS
+    sources:
+      - path: NotionTodo
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kimberli.NotionTodo
+        INFOPLIST_FILE: NotionTodo/Info.plist
+        CODE_SIGN_ENTITLEMENTS: NotionTodo/NotionTodo.entitlements
+        SWIFT_VERSION: 5.9
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        ENABLE_HARDENED_RUNTIME: YES
+    dependencies:
+      - target: NotionTodoWidget
+        embed: true
+
+  NotionTodoWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: NotionTodoWidget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kimberli.NotionTodo.widget
+        INFOPLIST_FILE: NotionTodoWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: NotionTodoWidget/NotionTodoWidget.entitlements
+        SWIFT_VERSION: 5.9
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        ENABLE_HARDENED_RUNTIME: YES
