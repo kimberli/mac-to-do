@@ -12,14 +12,13 @@ struct Provider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodoEntry>) -> Void) {
-        Task {
-            await NotionAPI.shared.syncAndStore()
-            let data = NotionAPI.loadCached()
-            let entry = TodoEntry(date: .now, widgetData: data)
-            // Refresh every 15 minutes
-            let nextUpdate = Calendar.current.date(byAdding: .minute, value: 15, to: .now)!
-            completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
-        }
+        // Widget reads from cache only — the main app owns all Notion syncing.
+        // After each sync the main app calls WidgetCenter.reloadAllTimelines().
+        let data = NotionAPI.loadCached()
+        let entry = TodoEntry(date: .now, widgetData: data)
+        // Ask to be refreshed after 30 minutes; main app triggers earlier reloads on sync.
+        let nextUpdate = Calendar.current.date(byAdding: .minute, value: 30, to: .now)!
+        completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
     }
 }
 
