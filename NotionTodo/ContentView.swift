@@ -20,6 +20,7 @@ struct ContentView: View {
     @State private var syncStatus: SyncStatus = .idle
     @State private var previewItems: [TodoItem] = []
     @State private var databaseName = ""
+    @State private var debugInfo = ""
 
     enum SyncStatus: Equatable {
         case idle, syncing, success(Int), error(String)
@@ -52,6 +53,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     credentialsSection
                     propertyMappingSection
+                    debugSection
                     if !previewItems.isEmpty {
                         previewSection
                     }
@@ -128,6 +130,19 @@ struct ContentView: View {
         }
     }
 
+    var debugSection: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Cache diagnostics", systemImage: "ladybug")
+                    .font(.subheadline.weight(.semibold))
+                Text(debugInfo.isEmpty ? "Sync to see cache info" : debugInfo)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+        }
+    }
+
     var previewSection: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
@@ -198,13 +213,19 @@ struct ContentView: View {
                 let fetched = try await items
                 let dbName = try await name
                 let widgetData = WidgetData(items: fetched, lastUpdated: .now, databaseName: dbName)
-                if let encoded = try? JSONEncoder().encode(widgetData) {
-                    UserDefaults.shared.set(encoded, forKey: StorageKey.widgetData)
-                }
+                NotionAPI.saveToFile(widgetData)
+                let fileURL = NotionAPI.cacheFileURL
+                let fileExists = fileURL.flatMap { try? $0.checkResourceIsReachable() } ?? false
                 await MainActor.run {
                     previewItems = fetched.filter { !$0.isDone }
                     databaseName = dbName
                     syncStatus = .success(fetched.count)
+                    debugInfo = """
+                        Container: \(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)?.path ?? "NIL – App Group not registered")
+                        File: \(fileURL?.path ?? "nil")
+                        File exists: \(fileExists)
+                        Items written: \(fetched.count)
+                        """
                     WidgetCenter.shared.reloadAllTimelines()
                 }
                 try? await Task.sleep(for: .seconds(3))

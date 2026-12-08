@@ -211,7 +211,7 @@ actor NotionAPI {
 // MARK: - Cache (file-based, shared via App Group container)
 
 extension NotionAPI {
-    private static var widgetDataURL: URL? {
+    static var cacheFileURL: URL? {
         // Use the App Group container directory for cross-process sharing.
         // Falls back to the app's own Application Support if the group container
         // isn't available (e.g., App Group not registered yet).
@@ -237,14 +237,14 @@ extension NotionAPI {
     }
 
     static func saveToFile(_ data: WidgetData) {
-        guard let url = widgetDataURL else { return }
+        guard let url = cacheFileURL else { return }
         try? FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(data).write(to: url, options: .atomic)
     }
 
     static func loadCached() -> WidgetData {
-        guard let url = widgetDataURL,
+        guard let url = cacheFileURL,
               let data = try? Data(contentsOf: url),
               let decoded = try? JSONDecoder().decode(WidgetData.self, from: data) else {
             return .empty
