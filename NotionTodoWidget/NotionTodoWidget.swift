@@ -244,77 +244,90 @@ private func statusColor(for status: String) -> Color {
     if s.contains("block") { return .red }
     if s.contains("progress") { return .blue }
     if s.contains("wait") { return .purple }
-    if s.contains("likely") || s.contains("review") { return .yellow }
-    return .gray
+    if s.contains("likely") { return .yellow }
+    return Color(white: 0.55)
 }
 
-struct StatusCircleButton: View {
+struct CheckboxButton: View {
     let item: TodoItem
-
     var body: some View {
-        Button(intent: CycleStatusIntent(taskID: item.id, currentStatus: item.status)) {
-            Circle()
-                .strokeBorder(statusColor(for: item.status), lineWidth: 1.5)
-                .background(Circle().fill(statusColor(for: item.status).opacity(0.12)))
-                .frame(width: 14, height: 14)
+        Button(intent: MarkDoneIntent(taskID: item.id)) {
+            Image(systemName: "circle")
+                .font(.system(size: 13))
+                .foregroundStyle(.tertiary)
         }
         .buttonStyle(.plain)
     }
 }
 
-struct TodoRowSmall: View {
+struct StatusDotButton: View {
     let item: TodoItem
+    var body: some View {
+        Button(intent: CycleStatusIntent(taskID: item.id, currentStatus: item.status)) {
+            Circle()
+                .fill(statusColor(for: item.status))
+                .frame(width: 8, height: 8)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct PriorityCarets: View {
+    let priority: TodoItem.Priority?
 
     var body: some View {
+        switch priority {
+        case .high:
+            Text("^^^")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.red)
+        case .medium:
+            Text("^^")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.orange)
+        case .low:
+            Text("^")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.blue)
+        case nil:
+            EmptyView()
+        }
+    }
+}
+
+struct TodoRowSmall: View {
+    let item: TodoItem
+    var body: some View {
         HStack(spacing: 5) {
-            StatusCircleButton(item: item)
+            CheckboxButton(item: item)
             Text(item.title)
                 .font(.caption)
                 .lineLimit(1)
                 .foregroundStyle(.primary)
             Spacer()
-            PriorityDot(priority: item.priority)
+            PriorityCarets(priority: item.priority)
         }
     }
 }
 
 struct TodoRowMedium: View {
     let item: TodoItem
-
     var body: some View {
-        HStack(spacing: 8) {
-            StatusCircleButton(item: item)
+        HStack(spacing: 6) {
+            CheckboxButton(item: item)
             Text(item.title)
                 .font(.subheadline)
                 .lineLimit(1)
             Spacer()
+            StatusDotButton(item: item)
             if let due = item.dueDate {
                 Button(intent: IncrementDueDateIntent(taskID: item.id, currentDueDate: due)) {
                     DueDateBadge(date: due)
                 }
                 .buttonStyle(.plain)
             }
-            PriorityDot(priority: item.priority)
+            PriorityCarets(priority: item.priority)
         }
-    }
-}
-
-struct PriorityDot: View {
-    let priority: TodoItem.Priority?
-
-    var color: Color {
-        switch priority {
-        case .high: return .red
-        case .medium: return .orange
-        case .low: return .blue
-        case nil: return .clear
-        }
-    }
-
-    var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 6, height: 6)
     }
 }
 

@@ -46,6 +46,31 @@ struct IncrementDueDateIntent: AppIntent {
     }
 }
 
+struct MarkDoneIntent: AppIntent {
+    static let title: LocalizedStringResource = "Mark task done"
+    static var isDiscoverable: Bool { false }
+
+    @Parameter(title: "Task ID") var taskID: String
+
+    init() { taskID = "" }
+    init(taskID: String) { self.taskID = taskID }
+
+    func perform() async throws -> some IntentResult {
+        guard let data = UserDefaults.standard.data(forKey: "storedWidgetConfig"),
+              let stored = try? JSONDecoder().decode(StoredWidgetConfig.self, from: data) else { return .result() }
+        let config = NotionAPI.Config(
+            apiKey: stored.apiKey, databaseID: stored.databaseID, titleProperty: "Task name",
+            completionPropertyName: stored.statusPropertyName,
+            completionPropertyType: CompletionPropertyType(rawValue: stored.completionPropertyType) ?? .status,
+            doneStatusValue: stored.doneStatusValue,
+            dueDateProperty: nil, priorityProperty: nil, assigneePropertyName: nil, myName: nil
+        )
+        try? await NotionAPI.shared.updateTaskStatus(pageID: taskID, newStatus: stored.doneStatusValue, config: config)
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
 struct CycleStatusIntent: AppIntent {
     static let title: LocalizedStringResource = "Cycle task status"
     static var isDiscoverable: Bool { false }
@@ -61,10 +86,12 @@ struct CycleStatusIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         guard let data = UserDefaults.standard.data(forKey: "storedWidgetConfig"),
-              let stored = try? JSONDecoder().decode(StoredWidgetConfig.self, from: data),
-              !stored.statusOptions.isEmpty else { return .result() }
+              let stored = try? JSONDecoder().decode(StoredWidgetConfig.self, from: data) else { return .result() }
 
-        let options = stored.statusOptions
+        // Exclude Done from the cycle — the checkbox handles that
+        let options = stored.statusOptions.filter { $0 != stored.doneStatusValue }
+        guard !options.isEmpty else { return .result() }
+
         let nextStatus: String
         if let idx = options.firstIndex(of: currentStatus) {
             nextStatus = options[(idx + 1) % options.count]
@@ -73,9 +100,7 @@ struct CycleStatusIntent: AppIntent {
         }
 
         let config = NotionAPI.Config(
-            apiKey: stored.apiKey,
-            databaseID: stored.databaseID,
-            titleProperty: "Task name",
+            apiKey: stored.apiKey, databaseID: stored.databaseID, titleProperty: "Task name",
             completionPropertyName: stored.statusPropertyName,
             completionPropertyType: CompletionPropertyType(rawValue: stored.completionPropertyType) ?? .status,
             doneStatusValue: stored.doneStatusValue,
