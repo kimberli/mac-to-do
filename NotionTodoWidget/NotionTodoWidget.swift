@@ -1,30 +1,44 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 
-struct Provider: TimelineProvider {
+struct Provider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> TodoEntry {
-        TodoEntry(date: .now, widgetData: .placeholder)
+        TodoEntry(date: .now, widgetData: .placeholder, isLoading: false)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (TodoEntry) -> Void) {
-        let cached = NotionAPI.loadCached()
-        completion(TodoEntry(date: .now, widgetData: cached.items.isEmpty ? .placeholder : cached))
+    func snapshot(for configuration: NotionWidgetConfig, in context: Context) async -> TodoEntry {
+        guard !configuration.apiKey.isEmpty else {
+            return TodoEntry(date: .now, widgetData: .placeholder, isLoading: false)
+        }
+        let data = (try? await fetchData(config: configuration)) ?? .empty
+        return TodoEntry(date: .now, widgetData: data, isLoading: false)
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<TodoEntry>) -> Void) {
-        // Widget reads from cache only — the main app owns all Notion syncing.
-        // After each sync the main app calls WidgetCenter.reloadAllTimelines().
-        let data = NotionAPI.loadCached()
-        let entry = TodoEntry(date: .now, widgetData: data)
-        // Ask to be refreshed after 30 minutes; main app triggers earlier reloads on sync.
-        let nextUpdate = Calendar.current.date(byAdding: .minute, value: 30, to: .now)!
-        completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
+    func timeline(for configuration: NotionWidgetConfig, in context: Context) async -> Timeline<TodoEntry> {
+        guard !configuration.apiKey.isEmpty, !configuration.databaseID.isEmpty else {
+            let entry = TodoEntry(date: .now, widgetData: .empty, isLoading: false)
+            return Timeline(entries: [entry], policy: .after(Calendar.current.date(byAdding: .minute, value: 30, to: .now)!))
+        }
+
+        let data = (try? await fetchData(config: configuration)) ?? .empty
+        let entry = TodoEntry(date: .now, widgetData: data, isLoading: false)
+        let next = Calendar.current.date(byAdding: .minute, value: 30, to: .now)!
+        return Timeline(entries: [entry], policy: .after(next))
+    }
+
+    private func fetchData(config: NotionWidgetConfig) async throws -> WidgetData {
+        let notionConfig = config.notionConfig()
+        async let items = NotionAPI.shared.fetchTodos(config: notionConfig)
+        async let name = NotionAPI.shared.fetchDatabaseName(config: notionConfig)
+        return WidgetData(items: try await items, lastUpdated: .now, databaseName: try await name)
     }
 }
 
 struct TodoEntry: TimelineEntry {
     let date: Date
     let widgetData: WidgetData
+    let isLoading: Bool
 }
 
 extension WidgetData {
@@ -265,7 +279,7 @@ struct NotionTodoWidget: Widget {
     let kind: String = "NotionTodoWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: Provider()) { entry in
+        AppIntentConfiguration(kind: kind, intent: NotionWidgetConfig.self, provider: Provider()) { entry in
             TodoWidgetEntryView(entry: entry)
                 .containerBackground(for: .widget) { Color(nsColor: .windowBackgroundColor) }
         }

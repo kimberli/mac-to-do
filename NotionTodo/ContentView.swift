@@ -213,17 +213,16 @@ struct ContentView: View {
                 let fetched = try await items
                 let dbName = try await name
                 let widgetData = WidgetData(items: fetched, lastUpdated: .now, databaseName: dbName)
-                NotionAPI.saveToFile(widgetData)
-                let fileURL = NotionAPI.cacheFileURL
-                let fileExists = fileURL.flatMap { try? $0.checkResourceIsReachable() } ?? false
+                NotionAPI.saveCache(widgetData)
+                let udSize = UserDefaults.shared.data(forKey: StorageKey.widgetData)?.count ?? 0
+                let fileSize = NotionAPI.cacheFileURL.flatMap { FileManager.default.contents(atPath: $0.path)?.count } ?? 0
                 await MainActor.run {
                     previewItems = fetched.filter { !$0.isDone }
                     databaseName = dbName
                     syncStatus = .success(fetched.count)
                     debugInfo = """
-                        Container: \(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)?.path ?? "NIL – App Group not registered")
-                        File: \(fileURL?.path ?? "nil")
-                        File exists: \(fileExists)
+                        Container: \(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)?.path ?? "NIL")
+                        File bytes: \(fileSize)   UD bytes: \(udSize)
                         Items written: \(fetched.count)
                         """
                     WidgetCenter.shared.reloadAllTimelines()

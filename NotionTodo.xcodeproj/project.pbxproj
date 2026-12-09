@@ -11,11 +11,13 @@
 		09DD4158E31C4F2B568EE603 /* NotionTodoWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DFDCD1819E434DE6B1AA8773 /* NotionTodoWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		200B71255FE351450D461D13 /* NotionAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B5BA90B59ACEB41DB282F79 /* NotionAPI.swift */; };
 		24E9E3A6149E584868A99081 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB5332FE565EF3137387DCF0 /* ContentView.swift */; };
+		34FBAE0496984C0BA5D9F065 /* NotionWidgetIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB749BB112EAEC0B9E22C38 /* NotionWidgetIntent.swift */; };
 		787549CC4C016E473B44B488 /* NotionAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B5BA90B59ACEB41DB282F79 /* NotionAPI.swift */; };
 		7CCE7108CE2597FC5A01384A /* TodoItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7853DDC469B2F47C70298C95 /* TodoItem.swift */; };
 		A51548E7B510764118E3A6DB /* NotionTodoWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A44E188B70C5EA0CADA54A79 /* NotionTodoWidget.swift */; };
 		E4DEC51BBB78CE77925FA2F9 /* NotionTodoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E71D3A6B2DE021F26B9EB17F /* NotionTodoApp.swift */; };
 		E7BC371E65B074E492AEFF72 /* NotionTodoWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30CB5027926510475609920D /* NotionTodoWidgetBundle.swift */; };
+		EE960D184BA091D83D7288B5 /* NotionWidgetIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB749BB112EAEC0B9E22C38 /* NotionWidgetIntent.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -49,6 +51,7 @@
 		7853DDC469B2F47C70298C95 /* TodoItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodoItem.swift; sourceTree = "<group>"; };
 		7EDAF344C2B901D2CD84086E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		8B5BA90B59ACEB41DB282F79 /* NotionAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotionAPI.swift; sourceTree = "<group>"; };
+		9CB749BB112EAEC0B9E22C38 /* NotionWidgetIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotionWidgetIntent.swift; sourceTree = "<group>"; };
 		A44E188B70C5EA0CADA54A79 /* NotionTodoWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotionTodoWidget.swift; sourceTree = "<group>"; };
 		B458E324FE1044233080537E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D03C2E6DA9C466630CA2C8A8 /* NotionTodo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NotionTodo.entitlements; sourceTree = "<group>"; };
@@ -103,6 +106,7 @@
 			isa = PBXGroup;
 			children = (
 				8B5BA90B59ACEB41DB282F79 /* NotionAPI.swift */,
+				9CB749BB112EAEC0B9E22C38 /* NotionWidgetIntent.swift */,
 				7853DDC469B2F47C70298C95 /* TodoItem.swift */,
 			);
 			path = Shared;
@@ -155,6 +159,8 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+				};
 			};
 			buildConfigurationList = 3C0771F20830DD087D811423 /* Build configuration list for PBXProject "NotionTodo" */;
 			developmentRegion = en;
@@ -184,6 +190,7 @@
 				787549CC4C016E473B44B488 /* NotionAPI.swift in Sources */,
 				A51548E7B510764118E3A6DB /* NotionTodoWidget.swift in Sources */,
 				E7BC371E65B074E492AEFF72 /* NotionTodoWidgetBundle.swift in Sources */,
+				EE960D184BA091D83D7288B5 /* NotionWidgetIntent.swift in Sources */,
 				06F0A7CC49D8435CCB0B2CEF /* TodoItem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -195,6 +202,7 @@
 				24E9E3A6149E584868A99081 /* ContentView.swift in Sources */,
 				200B71255FE351450D461D13 /* NotionAPI.swift in Sources */,
 				E4DEC51BBB78CE77925FA2F9 /* NotionTodoApp.swift in Sources */,
+				34FBAE0496984C0BA5D9F065 /* NotionWidgetIntent.swift in Sources */,
 				7CCE7108CE2597FC5A01384A /* TodoItem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -277,10 +285,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = NotionTodoWidget/NotionTodoWidget.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				DEVELOPMENT_TEAM = YP6937U922;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = NotionTodoWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -290,7 +295,6 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kimberli.NotionTodo.widget;
-				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.9;
 			};
@@ -301,10 +305,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = NotionTodo/NotionTodo.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				DEVELOPMENT_TEAM = YP6937U922;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = NotionTodo/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -313,7 +314,6 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kimberli.NotionTodo;
-				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.9;
 			};
@@ -379,10 +379,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = NotionTodoWidget/NotionTodoWidget.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				DEVELOPMENT_TEAM = YP6937U922;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = NotionTodoWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -392,7 +389,6 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kimberli.NotionTodo.widget;
-				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.9;
 			};
@@ -403,10 +399,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = NotionTodo/NotionTodo.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				DEVELOPMENT_TEAM = YP6937U922;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = NotionTodo/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -415,7 +408,6 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kimberli.NotionTodo;
-				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.9;
 			};

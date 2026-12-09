@@ -208,20 +208,19 @@ actor NotionAPI {
     }
 }
 
-// MARK: - Cache (file-based, shared via App Group container)
+// MARK: - Cache
 
 extension NotionAPI {
+    // The cache file lives in the App Group container. The main app writes here via its
+    // App Group entitlement. The widget reads here unsandboxed (no sandbox entitlement).
     static var cacheFileURL: URL? {
-        // Use the App Group container directory for cross-process sharing.
-        // Falls back to the app's own Application Support if the group container
-        // isn't available (e.g., App Group not registered yet).
-        if let container = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: AppGroup.id) {
-            return container.appendingPathComponent("widget-data.json")
-        }
-        // Fallback: app-local storage (widget won't see this, but main app still works)
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return support.appendingPathComponent("NotionTodo/widget-data.json")
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)?
+            .appendingPathComponent("widget-data.json")
+        ?? {
+            // Fallback: resolve the well-known path directly when containerURL returns nil.
+            guard let home = FileManager.default.homeDirectoryForCurrentUser.path as String? else { return nil }
+            return URL(fileURLWithPath: "\(home)/Library/Group Containers/\(AppGroup.id)/widget-data.json")
+        }()
     }
 
     func syncAndStore() async {
@@ -230,25 +229,37 @@ extension NotionAPI {
             async let items = fetchTodos(config: config)
             async let name = fetchDatabaseName(config: config)
             let widgetData = WidgetData(items: try await items, lastUpdated: .now, databaseName: try await name)
-            NotionAPI.saveToFile(widgetData)
+            NotionAPI.saveCache(widgetData)
         } catch {
             // Keep existing cached data on failure
         }
     }
 
-    static func saveToFile(_ data: WidgetData) {
-        guard let url = cacheFileURL else { return }
-        try? FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(data).write(to: url, options: .atomic)
+    static func saveCache(_ data: WidgetData) {
+        guard let encoded = try? JSONEncoder().encode(data) else { return }
+        // Write to Group Container file (readable by widget via sandbox exception).
+        if let url = cacheFileURL {
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: url.path, contents: encoded)
+        }
+        // Also write to UserDefaults as a fallback.
+        UserDefaults.shared.set(encoded, forKey: StorageKey.widgetData)
+        UserDefaults.shared.synchronize()
     }
 
     static func loadCached() -> WidgetData {
-        guard let url = cacheFileURL,
-              let data = try? Data(contentsOf: url),
-              let decoded = try? JSONDecoder().decode(WidgetData.self, from: data) else {
-            return .empty
+        // Try the Group Container file first (widget uses this via sandbox exception).
+        if let url = cacheFileURL,
+           let data = FileManager.default.contents(atPath: url.path),
+           let decoded = try? JSONDecoder().decode(WidgetData.self, from: data) {
+            return decoded
         }
-        return decoded
+        // Fallback: UserDefaults (works in main app process).
+        if let data = UserDefaults.shared.data(forKey: StorageKey.widgetData),
+           let decoded = try? JSONDecoder().decode(WidgetData.self, from: data) {
+            return decoded
+        }
+        return .empty
     }
 }
