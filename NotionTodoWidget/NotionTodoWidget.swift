@@ -113,7 +113,7 @@ struct TodoWidgetEntryView: View {
 
 struct SmallWidgetView: View {
     let entry: TodoEntry
-    var pendingItems: [TodoItem] { sortedPending(entry.widgetData.items, limit: 3) }
+    var pendingItems: [TodoItem] { sortedPending(entry.widgetData.items, limit: 5) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -157,7 +157,7 @@ struct SmallWidgetView: View {
 
 struct MediumWidgetView: View {
     let entry: TodoEntry
-    var pendingItems: [TodoItem] { sortedPending(entry.widgetData.items, limit: 4) }
+    var pendingItems: [TodoItem] { sortedPending(entry.widgetData.items, limit: 6) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -197,7 +197,7 @@ struct MediumWidgetView: View {
 
 struct LargeWidgetView: View {
     let entry: TodoEntry
-    var pendingItems: [TodoItem] { sortedPending(entry.widgetData.items, limit: 8) }
+    var pendingItems: [TodoItem] { sortedPending(entry.widgetData.items, limit: 20) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
