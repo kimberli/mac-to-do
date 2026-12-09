@@ -8,6 +8,42 @@ struct StoredWidgetConfig: Codable {
     let completionPropertyType: String
     let doneStatusValue: String
     let statusOptions: [String]
+    let dueDatePropertyName: String
+}
+
+struct IncrementDueDateIntent: AppIntent {
+    static let title: LocalizedStringResource = "Increment due date"
+    static var isDiscoverable: Bool { false }
+
+    @Parameter(title: "Task ID") var taskID: String
+    @Parameter(title: "Current due date") var currentDueDate: Double
+
+    init() { taskID = ""; currentDueDate = 0 }
+    init(taskID: String, currentDueDate: Date) {
+        self.taskID = taskID
+        self.currentDueDate = currentDueDate.timeIntervalSince1970
+    }
+
+    func perform() async throws -> some IntentResult {
+        guard let data = UserDefaults.standard.data(forKey: "storedWidgetConfig"),
+              let stored = try? JSONDecoder().decode(StoredWidgetConfig.self, from: data),
+              !stored.dueDatePropertyName.isEmpty else { return .result() }
+
+        let current = Date(timeIntervalSince1970: currentDueDate)
+        let newDate = Calendar.current.date(byAdding: .day, value: 1, to: current) ?? current
+
+        let config = NotionAPI.Config(
+            apiKey: stored.apiKey, databaseID: stored.databaseID, titleProperty: "Task name",
+            completionPropertyName: stored.statusPropertyName,
+            completionPropertyType: CompletionPropertyType(rawValue: stored.completionPropertyType) ?? .status,
+            doneStatusValue: stored.doneStatusValue,
+            dueDateProperty: stored.dueDatePropertyName.isEmpty ? nil : stored.dueDatePropertyName,
+            priorityProperty: nil, assigneePropertyName: nil, myName: nil
+        )
+        try? await NotionAPI.shared.updateDueDate(pageID: taskID, newDate: newDate, config: config)
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
 }
 
 struct CycleStatusIntent: AppIntent {

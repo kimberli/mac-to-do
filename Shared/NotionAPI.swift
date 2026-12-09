@@ -140,6 +140,30 @@ actor NotionAPI {
         return (name, statusOptions)
     }
 
+    func updateDueDate(pageID: String, newDate: Date, config: Config) async throws {
+        guard let dueDateProperty = config.dueDateProperty else { return }
+
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        let dateString = f.string(from: newDate)
+
+        let url = URL(string: "\(baseURL)/pages/\(pageID)")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue(notionVersion, forHTTPHeaderField: "Notion-Version")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let body: [String: Any] = ["properties": [dueDateProperty: ["date": ["start": dateString]]]]
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            throw APIError.httpError((response as? HTTPURLResponse)?.statusCode ?? -1,
+                                     String(data: data, encoding: .utf8) ?? "")
+        }
+    }
+
     func updateTaskStatus(pageID: String, newStatus: String, config: Config) async throws {
         let url = URL(string: "\(baseURL)/pages/\(pageID)")!
         var request = URLRequest(url: url)

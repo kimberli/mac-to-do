@@ -28,7 +28,8 @@ struct Provider: AppIntentTimelineProvider {
             statusPropertyName: configuration.statusProperty.isEmpty ? "Status" : configuration.statusProperty,
             completionPropertyType: "status",
             doneStatusValue: configuration.doneStatusValue.isEmpty ? "Done" : configuration.doneStatusValue,
-            statusOptions: statusOptions
+            statusOptions: statusOptions,
+            dueDatePropertyName: "Due date"
         )
         if let encoded = try? JSONEncoder().encode(stored) {
             UserDefaults.standard.set(encoded, forKey: "storedWidgetConfig")
@@ -288,7 +289,10 @@ struct TodoRowMedium: View {
                 .lineLimit(1)
             Spacer()
             if let due = item.dueDate {
-                DueDateBadge(date: due)
+                Button(intent: IncrementDueDateIntent(taskID: item.id, currentDueDate: due)) {
+                    DueDateBadge(date: due)
+                }
+                .buttonStyle(.plain)
             }
             PriorityDot(priority: item.priority)
         }
