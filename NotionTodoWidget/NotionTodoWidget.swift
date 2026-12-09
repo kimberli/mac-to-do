@@ -275,21 +275,12 @@ struct StatusDotButton: View {
 struct PriorityCarets: View {
     let priority: TodoItem.Priority?
 
-    private var count: Int {
-        switch priority { case .high: return 3; case .medium: return 2; case .low: return 1; case nil: return 0 }
-    }
-    private var color: Color {
-        switch priority { case .high: return .red; case .medium: return .orange; case .low: return .blue; case nil: return .clear }
-    }
-
     var body: some View {
-        if priority != nil {
-            VStack(spacing: -1) {
-                ForEach(0..<count, id: \.self) { _ in
-                    Text("▲").font(.system(size: 6, weight: .regular)).foregroundStyle(color)
-                }
-            }
-            .frame(width: 10)
+        switch priority {
+        case .high:   Text("▲").font(.system(size: 8)).foregroundStyle(.red)
+        case .medium: Text("▲").font(.system(size: 8)).foregroundStyle(.orange)
+        case .low:    Text("▲").font(.system(size: 8)).foregroundStyle(.blue)
+        case nil:     EmptyView()
         }
     }
 }
