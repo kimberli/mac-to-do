@@ -286,7 +286,7 @@ struct PriorityCarets: View {
         if priority != nil {
             VStack(spacing: -1) {
                 ForEach(0..<count, id: \.self) { _ in
-                    Text("^").font(.system(size: 7, weight: .bold)).foregroundStyle(color)
+                    Text("▲").font(.system(size: 6, weight: .regular)).foregroundStyle(color)
                 }
             }
             .frame(width: 10)
