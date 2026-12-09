@@ -11,7 +11,7 @@ struct Provider: AppIntentTimelineProvider {
         guard !configuration.apiKey.isEmpty else {
             return TodoEntry(date: .now, widgetData: .placeholder, isLoading: false, displayName: configuration.displayName)
         }
-        let data = (try? await fetchData(config: configuration)) ?? .empty
+        let (data, _) = (try? await fetchData(config: configuration)) ?? (.empty, [])
         return TodoEntry(date: .now, widgetData: data, isLoading: false, displayName: configuration.displayName)
     }
 
@@ -21,17 +21,29 @@ struct Provider: AppIntentTimelineProvider {
             return Timeline(entries: [entry], policy: .after(Calendar.current.date(byAdding: .minute, value: 30, to: .now)!))
         }
 
-        let data = (try? await fetchData(config: configuration)) ?? .empty
+        let (data, statusOptions) = (try? await fetchData(config: configuration)) ?? (.empty, [])
+        let stored = StoredWidgetConfig(
+            apiKey: configuration.apiKey,
+            databaseID: configuration.databaseID,
+            statusPropertyName: configuration.statusProperty.isEmpty ? "Status" : configuration.statusProperty,
+            completionPropertyType: "status",
+            doneStatusValue: configuration.doneStatusValue.isEmpty ? "Done" : configuration.doneStatusValue,
+            statusOptions: statusOptions
+        )
+        if let encoded = try? JSONEncoder().encode(stored) {
+            UserDefaults.standard.set(encoded, forKey: "storedWidgetConfig")
+        }
         let entry = TodoEntry(date: .now, widgetData: data, isLoading: false, displayName: configuration.displayName)
         let next = Calendar.current.date(byAdding: .minute, value: 30, to: .now)!
         return Timeline(entries: [entry], policy: .after(next))
     }
 
-    private func fetchData(config: NotionWidgetConfig) async throws -> WidgetData {
+    private func fetchData(config: NotionWidgetConfig) async throws -> (WidgetData, [String]) {
         let notionConfig = config.notionConfig()
         async let items = NotionAPI.shared.fetchTodos(config: notionConfig)
-        async let name = NotionAPI.shared.fetchDatabaseName(config: notionConfig)
-        return WidgetData(items: try await items, lastUpdated: .now, databaseName: try await name)
+        async let dbInfo = NotionAPI.shared.fetchDatabaseInfo(config: notionConfig)
+        let (name, statusOptions) = try await dbInfo
+        return (WidgetData(items: try await items, lastUpdated: .now, databaseName: name), statusOptions)
     }
 }
 
@@ -49,9 +61,9 @@ struct TodoEntry: TimelineEntry {
 extension WidgetData {
     static let placeholder = WidgetData(
         items: [
-            TodoItem(id: "1", title: "Review pull requests", isDone: false, dueDate: nil, priority: .high, assigneeNames: []),
-            TodoItem(id: "2", title: "Update documentation", isDone: false, dueDate: nil, priority: .medium, assigneeNames: []),
-            TodoItem(id: "3", title: "Write unit tests", isDone: false, dueDate: nil, priority: .low, assigneeNames: []),
+            TodoItem(id: "1", title: "Review pull requests", isDone: false, dueDate: nil, priority: .high, assigneeNames: [], status: "In progress"),
+            TodoItem(id: "2", title: "Update documentation", isDone: false, dueDate: nil, priority: .medium, assigneeNames: [], status: "Not started"),
+            TodoItem(id: "3", title: "Write unit tests", isDone: false, dueDate: nil, priority: .low, assigneeNames: [], status: "Waiting"),
         ],
         lastUpdated: .now,
         databaseName: "Tasks"
@@ -225,16 +237,42 @@ struct LargeWidgetView: View {
 
 // MARK: - Row Components
 
+private func statusColor(for status: String) -> Color {
+    let s = status.lowercased()
+    if s.contains("done") || s.contains("complet") { return .green }
+    if s.contains("block") { return .red }
+    if s.contains("progress") { return .blue }
+    if s.contains("wait") { return .purple }
+    if s.contains("likely") || s.contains("review") { return .yellow }
+    return .gray
+}
+
+struct StatusCircleButton: View {
+    let item: TodoItem
+
+    var body: some View {
+        Button(intent: CycleStatusIntent(taskID: item.id, currentStatus: item.status)) {
+            Circle()
+                .strokeBorder(statusColor(for: item.status), lineWidth: 1.5)
+                .background(Circle().fill(statusColor(for: item.status).opacity(0.12)))
+                .frame(width: 14, height: 14)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct TodoRowSmall: View {
     let item: TodoItem
 
     var body: some View {
         HStack(spacing: 5) {
-            PriorityDot(priority: item.priority)
+            StatusCircleButton(item: item)
             Text(item.title)
                 .font(.caption)
                 .lineLimit(1)
                 .foregroundStyle(.primary)
+            Spacer()
+            PriorityDot(priority: item.priority)
         }
     }
 }
@@ -244,9 +282,7 @@ struct TodoRowMedium: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "circle")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+            StatusCircleButton(item: item)
             Text(item.title)
                 .font(.subheadline)
                 .lineLimit(1)

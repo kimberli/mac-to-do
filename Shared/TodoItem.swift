@@ -7,6 +7,7 @@ struct TodoItem: Codable, Identifiable, Equatable {
     let dueDate: Date?
     let priority: Priority?
     let assigneeNames: [String]
+    let status: String
 
     enum Priority: String, Codable {
         case low = "Low"

@@ -102,6 +102,10 @@ actor NotionAPI {
     }
 
     func fetchDatabaseName(config: Config) async throws -> String {
+        try await fetchDatabaseInfo(config: config).name
+    }
+
+    func fetchDatabaseInfo(config: Config) async throws -> (name: String, statusOptions: [String]) {
         let url = URL(string: "\(baseURL)/databases/\(config.databaseID)")!
         var request = URLRequest(url: url)
         request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
@@ -114,8 +118,52 @@ actor NotionAPI {
         }
 
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let titleArray = json?["title"] as? [[String: Any]]
-        return titleArray?.first?["plain_text"] as? String ?? "Notion"
+        let name = (json?["title"] as? [[String: Any]])?.first?["plain_text"] as? String ?? "Notion"
+
+        var statusOptions: [String] = []
+        if let props = json?["properties"] as? [String: Any],
+           let statusProp = props[config.completionPropertyName] as? [String: Any],
+           let statusDef = statusProp["status"] as? [String: Any],
+           let options = statusDef["options"] as? [[String: Any]],
+           let groups = statusDef["groups"] as? [[String: Any]] {
+            let optionMap = Dictionary(uniqueKeysWithValues: options.compactMap { opt -> (String, String)? in
+                guard let id = opt["id"] as? String, let name = opt["name"] as? String else { return nil }
+                return (id, name)
+            })
+            for group in groups {
+                if let ids = group["option_ids"] as? [String] {
+                    statusOptions += ids.compactMap { optionMap[$0] }
+                }
+            }
+        }
+
+        return (name, statusOptions)
+    }
+
+    func updateTaskStatus(pageID: String, newStatus: String, config: Config) async throws {
+        let url = URL(string: "\(baseURL)/pages/\(pageID)")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue(notionVersion, forHTTPHeaderField: "Notion-Version")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let propertyValue: Any
+        switch config.completionPropertyType {
+        case .status:
+            propertyValue = ["status": ["name": newStatus]]
+        case .checkbox:
+            propertyValue = ["checkbox": newStatus == config.doneStatusValue]
+        }
+
+        let body: [String: Any] = ["properties": [config.completionPropertyName: propertyValue]]
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            throw APIError.httpError((response as? HTTPURLResponse)?.statusCode ?? -1,
+                                     String(data: data, encoding: .utf8) ?? "")
+        }
     }
 
     private func parseResults(data: Data, config: Config) throws -> [TodoItem] {
@@ -138,14 +186,19 @@ actor NotionAPI {
 
             // Completion status
             let isDone: Bool
+            let statusName: String
             switch config.completionPropertyType {
             case .checkbox:
                 let checkProp = props[config.completionPropertyName] as? [String: Any]
-                isDone = checkProp?["checkbox"] as? Bool ?? false
+                let checked = checkProp?["checkbox"] as? Bool ?? false
+                isDone = checked
+                statusName = checked ? config.doneStatusValue : "Not started"
             case .status:
                 let statusProp = props[config.completionPropertyName] as? [String: Any]
                 let statusObj = statusProp?["status"] as? [String: Any]
-                isDone = (statusObj?["name"] as? String) == config.doneStatusValue
+                let name = statusObj?["name"] as? String ?? ""
+                isDone = name == config.doneStatusValue
+                statusName = name
             }
 
             // Due date
@@ -176,7 +229,7 @@ actor NotionAPI {
             }
 
             return TodoItem(id: id, title: title, isDone: isDone, dueDate: dueDate,
-                            priority: priority, assigneeNames: assigneeNames)
+                            priority: priority, assigneeNames: assigneeNames, status: statusName)
         }
     }
 

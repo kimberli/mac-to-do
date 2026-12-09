@@ -1,6 +1,56 @@
 import AppIntents
 import WidgetKit
 
+struct StoredWidgetConfig: Codable {
+    let apiKey: String
+    let databaseID: String
+    let statusPropertyName: String
+    let completionPropertyType: String
+    let doneStatusValue: String
+    let statusOptions: [String]
+}
+
+struct CycleStatusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Cycle task status"
+    static var isDiscoverable: Bool { false }
+
+    @Parameter(title: "Task ID") var taskID: String
+    @Parameter(title: "Current status") var currentStatus: String
+
+    init() { taskID = ""; currentStatus = "" }
+    init(taskID: String, currentStatus: String) {
+        self.taskID = taskID
+        self.currentStatus = currentStatus
+    }
+
+    func perform() async throws -> some IntentResult {
+        guard let data = UserDefaults.standard.data(forKey: "storedWidgetConfig"),
+              let stored = try? JSONDecoder().decode(StoredWidgetConfig.self, from: data),
+              !stored.statusOptions.isEmpty else { return .result() }
+
+        let options = stored.statusOptions
+        let nextStatus: String
+        if let idx = options.firstIndex(of: currentStatus) {
+            nextStatus = options[(idx + 1) % options.count]
+        } else {
+            nextStatus = options[0]
+        }
+
+        let config = NotionAPI.Config(
+            apiKey: stored.apiKey,
+            databaseID: stored.databaseID,
+            titleProperty: "Task name",
+            completionPropertyName: stored.statusPropertyName,
+            completionPropertyType: CompletionPropertyType(rawValue: stored.completionPropertyType) ?? .status,
+            doneStatusValue: stored.doneStatusValue,
+            dueDateProperty: nil, priorityProperty: nil, assigneePropertyName: nil, myName: nil
+        )
+        try? await NotionAPI.shared.updateTaskStatus(pageID: taskID, newStatus: nextStatus, config: config)
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
 struct NotionWidgetConfig: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Notion To-Do"
     static let description = IntentDescription("Connect to your Notion database")
