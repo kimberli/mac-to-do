@@ -6,6 +6,15 @@ options:
   xcodeVersion: "15"
   createIntermediateGroups: true
 
+schemes:
+  NotionTodo:
+    build:
+      targets:
+        NotionTodo: all
+        NotionTodoWidget: all
+    run:
+      config: Debug
+
 targets:
   NotionTodo:
     type: application
