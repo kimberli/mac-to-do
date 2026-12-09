@@ -319,8 +319,14 @@ struct DueDateBadge: View {
 
     var isOverdue: Bool { date < .now }
 
+    private static let formatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MMM d"
+        return f
+    }()
+
     var body: some View {
-        Text(date, style: .date)
+        Text(Self.formatter.string(from: date))
             .font(.caption2)
             .foregroundStyle(isOverdue ? .red : .secondary)
     }
