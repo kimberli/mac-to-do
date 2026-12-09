@@ -23,6 +23,9 @@ struct NotionWidgetConfig: WidgetConfigurationIntent {
     @Parameter(title: "My name in Notion", description: "Leave blank to show all tasks; enter your name to filter by assignee", default: "")
     var myName: String
 
+    @Parameter(title: "Widget title", description: "Override the header label; leave blank to use the Notion database name", default: "")
+    var displayName: String
+
     func notionConfig() -> NotionAPI.Config {
         NotionAPI.Config(
             apiKey: apiKey,

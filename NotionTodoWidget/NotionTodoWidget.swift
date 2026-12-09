@@ -4,25 +4,25 @@ import AppIntents
 
 struct Provider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> TodoEntry {
-        TodoEntry(date: .now, widgetData: .placeholder, isLoading: false)
+        TodoEntry(date: .now, widgetData: .placeholder, isLoading: false, displayName: "")
     }
 
     func snapshot(for configuration: NotionWidgetConfig, in context: Context) async -> TodoEntry {
         guard !configuration.apiKey.isEmpty else {
-            return TodoEntry(date: .now, widgetData: .placeholder, isLoading: false)
+            return TodoEntry(date: .now, widgetData: .placeholder, isLoading: false, displayName: configuration.displayName)
         }
         let data = (try? await fetchData(config: configuration)) ?? .empty
-        return TodoEntry(date: .now, widgetData: data, isLoading: false)
+        return TodoEntry(date: .now, widgetData: data, isLoading: false, displayName: configuration.displayName)
     }
 
     func timeline(for configuration: NotionWidgetConfig, in context: Context) async -> Timeline<TodoEntry> {
         guard !configuration.apiKey.isEmpty, !configuration.databaseID.isEmpty else {
-            let entry = TodoEntry(date: .now, widgetData: .empty, isLoading: false)
+            let entry = TodoEntry(date: .now, widgetData: .empty, isLoading: false, displayName: configuration.displayName)
             return Timeline(entries: [entry], policy: .after(Calendar.current.date(byAdding: .minute, value: 30, to: .now)!))
         }
 
         let data = (try? await fetchData(config: configuration)) ?? .empty
-        let entry = TodoEntry(date: .now, widgetData: data, isLoading: false)
+        let entry = TodoEntry(date: .now, widgetData: data, isLoading: false, displayName: configuration.displayName)
         let next = Calendar.current.date(byAdding: .minute, value: 30, to: .now)!
         return Timeline(entries: [entry], policy: .after(next))
     }
@@ -39,6 +39,11 @@ struct TodoEntry: TimelineEntry {
     let date: Date
     let widgetData: WidgetData
     let isLoading: Bool
+    let displayName: String
+
+    var headerTitle: String {
+        displayName.isEmpty ? widgetData.databaseName : displayName
+    }
 }
 
 extension WidgetData {
@@ -51,6 +56,27 @@ extension WidgetData {
         lastUpdated: .now,
         databaseName: "Tasks"
     )
+}
+
+// MARK: - Sorting
+
+private func sortedPending(_ items: [TodoItem], limit: Int) -> [TodoItem] {
+    items
+        .filter { !$0.isDone }
+        .sorted { a, b in
+            switch (a.dueDate, b.dueDate) {
+            case (let da?, let db?) where da != db: return da < db
+            case (nil, _?): return false
+            case (_?, nil): return true
+            default: return priorityRank(a.priority) < priorityRank(b.priority)
+            }
+        }
+        .prefix(limit)
+        .map { $0 }
+}
+
+private func priorityRank(_ p: TodoItem.Priority?) -> Int {
+    switch p { case .high: return 0; case .medium: return 1; case .low: return 2; case nil: return 3 }
 }
 
 // MARK: - Widget Views
@@ -75,10 +101,7 @@ struct TodoWidgetEntryView: View {
 
 struct SmallWidgetView: View {
     let entry: TodoEntry
-
-    var pendingItems: [TodoItem] {
-        entry.widgetData.items.filter { !$0.isDone }.prefix(3).map { $0 }
-    }
+    var pendingItems: [TodoItem] { sortedPending(entry.widgetData.items, limit: 3) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -86,7 +109,7 @@ struct SmallWidgetView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.blue)
                     .font(.caption)
-                Text(entry.widgetData.databaseName)
+                Text(entry.headerTitle)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -122,17 +145,14 @@ struct SmallWidgetView: View {
 
 struct MediumWidgetView: View {
     let entry: TodoEntry
-
-    var pendingItems: [TodoItem] {
-        entry.widgetData.items.filter { !$0.isDone }.prefix(4).map { $0 }
-    }
+    var pendingItems: [TodoItem] { sortedPending(entry.widgetData.items, limit: 4) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.blue)
-                Text(entry.widgetData.databaseName)
+                Text(entry.headerTitle)
                     .font(.headline)
                     .lineLimit(1)
                 Spacer()
@@ -165,17 +185,14 @@ struct MediumWidgetView: View {
 
 struct LargeWidgetView: View {
     let entry: TodoEntry
-
-    var pendingItems: [TodoItem] {
-        entry.widgetData.items.filter { !$0.isDone }.prefix(8).map { $0 }
-    }
+    var pendingItems: [TodoItem] { sortedPending(entry.widgetData.items, limit: 8) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.blue)
-                Text(entry.widgetData.databaseName)
+                Text(entry.headerTitle)
                     .font(.headline)
                 Spacer()
                 Text(entry.date, style: .time)
