@@ -197,7 +197,7 @@ struct MediumWidgetView: View {
 
 struct LargeWidgetView: View {
     let entry: TodoEntry
-    var pendingItems: [TodoItem] { sortedPending(entry.widgetData.items, limit: 20) }
+    var pendingItems: [TodoItem] { sortedPending(entry.widgetData.items, limit: 12) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
